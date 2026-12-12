@@ -1,7 +1,7 @@
 # proxyman
-Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5 proxies, verifies Elite anonymity, and keeps a .txt list updated in real time.
+Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5 proxies, verifies true HTTPS tunneling & Elite anonymity, and keeps a .txt list updated in real time.
 
-Автономная фоновая CLI-утилита для Windows: собирает бесплатные HTTP/SOCKS4/SOCKS5 прокси, проверяет их на элитную анонимность (Elite) и обновляет .txt файл.
+Автономная фоновая CLI-утилита для Windows: собирает бесплатные HTTP/SOCKS4/SOCKS5 прокси, проверяет реальное HTTPS-туннелирование и элитную анонимность (Elite) и обновляет .txt файл.
 
 ---
 
@@ -11,9 +11,10 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 
 ## English
 
-**ProxyMan** is a lightweight, standalone background CLI tool for Windows that scrapes free **HTTP**, **SOCKS4**, and **SOCKS5** proxies, verifies their **Elite (High Anonymous)** level, ranks them by response speed, and keeps only the fastest ones in a `.txt` list in real time.
+**ProxyMan** is a lightweight, standalone background CLI tool for Windows that scrapes free **HTTP**, **SOCKS4**, and **SOCKS5** proxies, verifies real **HTTPS tunneling (`CONNECT` + TLS)** and **Elite (High Anonymous)** level, ranks them by response speed, and keeps only the fastest ones in a `.txt` list in real time.
 
 * **Zero dependencies:** Single `.exe` file — no Python or external libraries required.
+* **True HTTPS & CDN filtering:** Establishes real port `443` tunnels (`CONNECT` / `SOCKS4` / `SOCKS5`) with full TLS handshakes, filtering out fake Cloudflare/CDN nodes.
 * **Top-speed filtering:** Benchmarks latency and keeps only the fastest Elite proxies (Top-100 by default, configurable via `proxyman limit`).
 * **Controlled start:** First run installs the tool to `%LOCALAPPDATA%\ProxyMan`, adds it to `PATH`, and displays the guide without auto-starting background tasks.
 * **Silent background mode:** Runs invisibly with no open console window and updates the `.txt` file every 5 seconds during scans.
@@ -46,9 +47,10 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 
 ## Русский
 
-**ProxyMan** — автономная фоновая CLI-утилита для Windows, которая автоматически собирает бесплатные **HTTP**, **SOCKS4** и **SOCKS5** прокси, проверяет их на элитную анонимность (**Elite**), сортирует по скорости отклика и поддерживает список самых быстрых серверов в `.txt` файле.
+**ProxyMan** — автономная фоновая CLI-утилита для Windows, которая автоматически собирает бесплатные **HTTP**, **SOCKS4** и **SOCKS5** прокси, проверяет их на реальное **HTTPS-туннелирование (`CONNECT` + TLS)** и элитную анонимность (**Elite**), сортирует по скорости отклика и поддерживает список самых быстрых серверов в `.txt` файле.
 
 * **Без зависимостей:** Единый `.exe` файл — не требует установки Python и сторонних библиотек.
+* **Честная проверка HTTPS и защита от CDN-пустышек:** Проверяет полноценное туннелирование на `443` порт (`CONNECT` / `SOCKS4` / `SOCKS5`) с TLS-рукопожатием, отсеивая фейковые адреса Cloudflare и других CDN.
 * **Отбор лучших по пингу:** Замеряет задержку и оставляет только самые быстрые элитные прокси (по умолчанию топ-100, настраивается через `proxyman limit`).
 * **Контролируемый запуск:** Первый запуск только устанавливает утилиту в `%LOCALAPPDATA%\ProxyMan`, прописывает в `PATH` и показывает гайд.
 * **Тихая работа в фоне:** Работает скрытно без открытых окон консоли и записывает прокси в файл каждые 5 секунд по мере нахождения.
@@ -90,4 +92,4 @@ This project was completely generated and structured using Artificial Intelligen
 If you want to customize this tool (e.g., add new proxy sources, change check intervals, or filter by country/protocol), copy `proxyman.py` along with the prompt below into your AI assistant:
 
 > **Prompt:**
-> Here is the source code of `proxyman.py` — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `threading`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, background daemon mode, latency sorting, AppData installation, PATH registration, and GitHub auto-update logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / change check interval to 30 seconds]**. Provide the complete updated code.
+> Here is the source code of `proxyman.py` — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `ssl`, `concurrent.futures`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, raw socket + TLS (`CONNECT`/SOCKS4/SOCKS5) HTTPS verification, background daemon mode, latency sorting, AppData installation, PATH registration, and GitHub auto-update logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / change check interval to 30 seconds]**. Provide the complete updated code.
