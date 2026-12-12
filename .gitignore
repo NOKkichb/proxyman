@@ -1,0 +1,15 @@
+# Сборка PyInstaller
+build/
+dist/
+*.spec
+*.exe
+
+# Кэш Python
+__pycache__/
+*.py[cod]
+
+# Локальные файлы работы утилиты
+proxyman_config.json
+proxyman.pid
+proxies.txt
+GUIDE.txt
