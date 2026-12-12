@@ -10,11 +10,12 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 
 ## English
 
-**ProxyMan** is a lightweight, standalone background CLI tool for Windows that scrapes free **HTTP**, **SOCKS4**, and **SOCKS5** proxies, verifies their **Elite (High Anonymous)** level, and keeps a `.txt` list updated in real time.
+**ProxyMan** is a lightweight, standalone background CLI tool for Windows that scrapes free **HTTP**, **SOCKS4**, and **SOCKS5** proxies, verifies their **Elite (High Anonymous)** level, ranks them by response speed, and keeps only the fastest ones in a `.txt` list in real time.
 
 * **Zero dependencies:** Single `.exe` file — no Python or external libraries required.
-* **Controlled start:** First run installs the tool to `%LOCALAPPDATA%\ProxyMan`, adds it to `PATH`, and displays the command guide without auto-starting background processes.
-* **Silent background mode:** Runs invisibly with no open console window once started.
+* **Top-speed filtering:** Benchmarks latency and keeps only the fastest Elite proxies (Top-100 by default, configurable via `proxyman limit`).
+* **Controlled start:** First run installs the tool to `%LOCALAPPDATA%\ProxyMan`, adds it to `PATH`, and displays the guide without auto-starting background tasks.
+* **Silent background mode:** Runs invisibly with no open console window and updates the `.txt` file every 5 seconds during scans.
 * **Bilingual:** Supports English and Russian (`proxyman lang en` / `proxyman lang ru`).
 
 ### Quick Start
@@ -28,8 +29,10 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 | Command | Description |
 | :--- | :--- |
 | `proxyman` | Start scraping and checking proxies in the background |
+| `proxyman rescan` | Force an immediate full re-scrape and check of all proxy lists |
+| `proxyman limit 100` | Keep only the top-N fastest proxies (`0` = keep all) |
 | `proxyman -o "D:\proxies.txt"` | Set a custom output path for the `.txt` file |
-| `proxyman status` | Show current status, version, and active proxy count |
+| `proxyman status` | Show current status, version, limit, and active proxy count |
 | `proxyman guide` | Display the quick start guide in the console |
 | `proxyman lang en` | Switch interface language (`ru` / `en`) |
 | `proxyman off` | Stop the background process |
@@ -42,11 +45,12 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 
 ## Русский
 
-**ProxyMan** — автономная фоновая CLI-утилита для Windows, которая автоматически собирает бесплатные **HTTP**, **SOCKS4** и **SOCKS5** прокси, проверяет их на элитную анонимность (**Elite**) и поддерживает актуальный список в `.txt` файле.
+**ProxyMan** — автономная фоновая CLI-утилита для Windows, которая автоматически собирает бесплатные **HTTP**, **SOCKS4** и **SOCKS5** прокси, проверяет их на элитную анонимность (**Elite**), сортирует по скорости отклика и поддерживает список самых быстрых серверов в `.txt` файле.
 
 * **Без зависимостей:** Единый `.exe` файл — не требует установки Python и сторонних библиотек.
-* **Контролируемый запуск:** Первый запуск только устанавливает утилиту в `%LOCALAPPDATA%\ProxyMan`, прописывает в `PATH` и показывает гайд — фоновый сбор и создание файла запускаются вашей командой.
-* **Тихая работа в фоне:** После запуска работает скрытно без открытых окон консоли.
+* **Отбор лучших по пингу:** Замеряет задержку и оставляет только самые быстрые элитные прокси (по умолчанию топ-100, настраивается через `proxyman limit`).
+* **Контролируемый запуск:** Первый запуск только устанавливает утилиту в `%LOCALAPPDATA%\ProxyMan`, прописывает в `PATH` и показывает гайд.
+* **Тихая работа в фоне:** Работает скрытно без открытых окон консоли и записывает прокси в файл каждые 5 секунд по мере нахождения.
 * **Двуязычный интерфейс:** Поддержка русского и английского языков (`proxyman lang ru` / `proxyman lang en`).
 
 ### Быстрый старт
@@ -60,8 +64,10 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 | Команда | Что делает |
 | :--- | :--- |
 | `proxyman` | Запустить сбор и проверку прокси в фоне |
+| `proxyman rescan` | Принудительно заново собрать и проверить все базы прямо сейчас |
+| `proxyman limit 100` | Оставлять только топ-N самых быстрых прокси (`0` = без лимита) |
 | `proxyman -o "D:\proxies.txt"` | Указать свой путь к `.txt` файлу для сохранения |
-| `proxyman status` | Показать статус работы, версию и количество живых прокси |
+| `proxyman status` | Показать статус работы, версию, лимит и количество живых прокси |
 | `proxyman guide` | Вывести краткую памятку в консоль |
 | `proxyman lang ru` | Переключить язык интерфейса (`ru` / `en`) |
 | `proxyman off` | Остановить фоновый процесс |
@@ -80,7 +86,7 @@ This project was completely generated and structured using Artificial Intelligen
 
 ### Prompt for AI Modification / Промпт для редактирования через ИИ
 
-If you want to customize this tool (e.g., add new proxy sources, change check intervals, or filter by country/speed), copy `proxyman.py` along with the prompt below into your AI assistant:
+If you want to customize this tool (e.g., add new proxy sources, change check intervals, or filter by country/protocol), copy `proxyman.py` along with the prompt below into your AI assistant:
 
 > **Prompt:**
-> Here is the source code of `proxyman.py` — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `threading`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, background daemon mode, AppData installation, PATH registration, and GitHub auto-update logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., sort proxies by response time / save proxies without protocol prefix / change check interval to 30 seconds]**. Provide the complete updated code.
+> Here is the source code of `proxyman.py` — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `threading`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, background daemon mode, latency sorting, AppData installation, PATH registration, and GitHub auto-update logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / change check interval to 30 seconds]**. Provide the complete updated code.
