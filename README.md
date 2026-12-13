@@ -16,10 +16,10 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 * **Zero dependencies:** Single `.exe` file — no Python or external libraries required.
 * **Two-stage HTTPS & CDN filtering:** Downloads sources in parallel, drops dead ports via fast TCP ping, and establishes real port `443` tunnels (`CONNECT` / `SOCKS4` / `SOCKS5`) with full TLS handshakes, filtering out fake Cloudflare/CDN nodes.
 * **Top-speed filtering:** Benchmarks latency across the full pool and writes the fastest Elite proxies atomically (Top-100 by default, configurable via `pm limit`).
-* **Configurable cleanup interval:** Re-tests active proxies and removes dead ones from the file automatically every 60 seconds by default (configurable via `pm interval 30`).
+* **Separate cleanup & scraping timers:** Re-tests active proxies and removes dead ones every 60 seconds (`pm check 30`), and re-scrapes all proxy sources from scratch every 20 minutes (`pm interval 15`).
 * **Short alias `pm`:** Use `pm` instead of `proxyman` for any command once installed.
 * **Controlled start:** First run installs the tool to `%LOCALAPPDATA%\ProxyMan`, adds it to `PATH`, and displays the guide without auto-starting background tasks.
-* **Silent background mode:** Runs invisibly with no open console window and returns your terminal prompt immediately upon launch.
+* **Silent background mode:** Runs invisibly with no open console window, returns your terminal prompt immediately upon launch, and performs silent updates/uninstalls without deleting your custom `.txt` file.
 * **Bilingual:** Supports English and Russian (`pm lang en` / `pm lang ru`).
 
 ### Quick Start
@@ -37,14 +37,15 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 | `pm` / `proxyman` | Start scraping and checking proxies in the background |
 | `pm rescan` | Force an immediate full re-scrape and check of all proxy lists |
 | `pm limit 100` | Keep only the top-N fastest proxies (`0` = keep all) |
-| `pm interval 30` | Set how often (in seconds) to re-test active proxies and remove dead ones (min. 10s, default 60s) |
+| `pm check 30` | Dead-proxy cleanup interval (in seconds): how often to test active proxies and drop dead ones (min. 10s, default 60s) |
+| `pm interval 15` | Full source re-scrape interval (in minutes): how often to download and scan all proxy sources from scratch (min. 1m, default 20m) |
 | `pm -o "D:\proxies.txt"` | Set a custom output path for the `.txt` file |
-| `pm status` | Show current status, version, cleanup interval, and active proxy count |
+| `pm status` | Show current status, version, timers, and active proxy count |
 | `pm guide` | Display the quick start guide in the console |
 | `pm lang en` | Switch interface language (`ru` / `en`) |
 | `pm off` | Stop the background process |
 | `pm update` | Download and install the latest release from GitHub |
-| `pm uninstall` | Silently remove the app, config, proxy file, and `PATH` entry |
+| `pm uninstall` | Silently remove the app, config, and `PATH` entry (keeps your custom `.txt` file) |
 
 *Default proxy output location:* `%LOCALAPPDATA%\ProxyMan\proxies.txt`
 
@@ -57,10 +58,10 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 * **Без зависимостей:** Единый `.exe` файл — не требует установки Python и сторонних библиотек.
 * **Двухэтапная проверка HTTPS и защита от CDN-пустышек:** Параллельно скачивает базы, отсеивает мёртвые порты быстрым TCP-пингом, затем проверяет полноценное туннелирование на `443` порт (`CONNECT` / `SOCKS4` / `SOCKS5`) с TLS-рукопожатием, отсеивая фейковые адреса Cloudflare и других CDN.
 * **Отбор лучших по пингу:** Замеряет задержку по всей базе и атомарно записывает готовый список самых быстрых элитных прокси (по умолчанию топ-100, настраивается через `pm limit`).
-* **Настраиваемый интервал очистки:** Регулярно перепроверяет текущий список и сразу удаляет из файла отвалившиеся прокси (по умолчанию раз в 60 сек., настраивается через `pm interval 30`).
+* **Раздельные таймеры очистки и пересбора баз:** Каждые 60 секунд перепроверяет живой список и удаляет умершие прокси (`pm check 30`), а раз в 20 минут скачивает и сканирует все базы заново (`pm interval 15`).
 * **Короткая команда `pm`:** После установки любую команду можно вызывать коротко через `pm` вместо `proxyman`.
 * **Контролируемый запуск:** Первый запуск только устанавливает утилиту в `%LOCALAPPDATA%\ProxyMan`, прописывает в `PATH` и показывает гайд.
-* **Тихая работа в фоне:** Полностью отвязывается от консоли (сразу возвращает строку ввода, окно терминала можно закрыть) и не открывает лишних окон при обновлении или удалении.
+* **Тихая работа в фоне:** Полностью отвязывается от консоли (сразу возвращает строку ввода, окно терминала можно закрыть), не открывает лишних окон при обновлении или удалении и не удаляет ваш пользовательский `.txt` файл при деинсталляции.
 * **Двуязычный интерфейс:** Поддержка русского и английского языков (`pm lang ru` / `pm lang en`).
 
 ### Быстрый старт
@@ -78,14 +79,15 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 | `pm` / `proxyman` | Запустить сбор и проверку прокси в фоне |
 | `pm rescan` | Принудительно заново собрать и проверить все базы прямо сейчас |
 | `pm limit 100` | Оставлять только топ-N самых быстрых прокси (`0` = без лимита) |
-| `pm interval 30` | Как часто (в секундах) проверять текущий список и удалять нерабочие прокси (мин. 10с, по умолчанию 60с) |
+| `pm check 30` | Интервал отсеивания нерабочих (в секундах): как часто проверять живой список и удалять умершие прокси (мин. 10с, по умолчанию 60с) |
+| `pm interval 15` | Интервал полного пересбора баз (в минутах): раз в сколько минут скачивать и сканировать все источники заново (мин. 1м, по умолчанию 20м) |
 | `pm -o "D:\proxies.txt"` | Указать свой путь к `.txt` файлу для сохранения |
-| `pm status` | Показать статус работы, версию, интервал очистки и количество живых прокси |
+| `pm status` | Показать статус работы, версию, таймеры и количество живых прокси |
 | `pm guide` | Вывести краткую памятку в консоль |
 | `pm lang ru` | Переключить язык интерфейса (`ru` / `en`) |
 | `pm off` | Остановить фоновый процесс |
 | `pm update` | Скачать и установить новую версию с GitHub |
-| `pm uninstall` | Тихо удалить программу, настройки, файл прокси и запись из `PATH` |
+| `pm uninstall` | Тихо удалить программу, настройки и запись из `PATH` (пользовательский `.txt` файл сохраняется) |
 
 *Файл с прокси по умолчанию:* `%LOCALAPPDATA%\ProxyMan\proxies.txt`
 
@@ -102,4 +104,4 @@ This project was completely generated and structured using Artificial Intelligen
 If you want to customize this tool (e.g., add new proxy sources, change check intervals, or filter by country/protocol), copy `proxyman.py` along with the prompt below into your AI assistant:
 
 > **Prompt:**
-> Here is the source code of `proxyman.py` (v1.0.4) — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `ssl`, `concurrent.futures`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, parallel source fetching, two-stage verification (fast TCP ping + raw socket/TLS `CONNECT`/SOCKS4/SOCKS5 HTTPS Elite check), background daemon mode with `_spawn_detached` (`STARTF_USESHOWWINDOW` + `CREATE_BREAKAWAY_FROM_JOB`), configurable cleanup interval (`interval`), latency sorting, AppData installation, `pm.cmd` alias creation, PATH registration, and silent GitHub auto-update/uninstall logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / add custom proxy URLs]**. Provide the complete updated code.
+> Here is the source code of `proxyman.py` (v1.0.4) — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `ssl`, `concurrent.futures`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, parallel source fetching, two-stage verification (fast TCP ping + raw socket/TLS `CONNECT`/SOCKS4/SOCKS5 HTTPS Elite check), background daemon mode with `_spawn_daemon_proc` / `_spawn_hidden_cmd`, separate `check` (seconds) and `interval` (minutes) timers, latency sorting, AppData installation, `pm.cmd` alias creation, PATH registration, and silent GitHub auto-update/uninstall logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / add custom proxy URLs]**. Provide the complete updated code.
