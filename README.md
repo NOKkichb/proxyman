@@ -40,7 +40,7 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 | `pm check 30` | Dead-proxy cleanup interval (in seconds): how often to test active proxies and drop dead ones (min. 10s, default 60s) |
 | `pm interval 15` | Full source re-scrape interval (in minutes): how often to download and scan all proxy sources from scratch (min. 1m, default 20m) |
 | `pm -o "D:\proxies.txt"` | Set a custom output path for the `.txt` file |
-| `pm status` | Show current status, version, timers, and active proxy count |
+| `pm status` | Show service status, uptime, last scan time, timers, and active proxy count |
 | `pm guide` | Display the quick start guide in the console |
 | `pm lang en` | Switch interface language (`ru` / `en`) |
 | `pm off` | Stop the background process |
@@ -82,7 +82,7 @@ Lightweight background CLI tool for Windows that scrapes free HTTP/SOCKS4/SOCKS5
 | `pm check 30` | Интервал отсеивания нерабочих (в секундах): как часто проверять живой список и удалять умершие прокси (мин. 10с, по умолчанию 60с) |
 | `pm interval 15` | Интервал полного пересбора баз (в минутах): раз в сколько минут скачивать и сканировать все источники заново (мин. 1м, по умолчанию 20м) |
 | `pm -o "D:\proxies.txt"` | Указать свой путь к `.txt` файлу для сохранения |
-| `pm status` | Показать статус работы, версию, таймеры и количество живых прокси |
+| `pm status` | Показать статус работы, аптайм, время последнего скана, таймеры и количество живых прокси |
 | `pm guide` | Вывести краткую памятку в консоль |
 | `pm lang ru` | Переключить язык интерфейса (`ru` / `en`) |
 | `pm off` | Остановить фоновый процесс |
@@ -104,4 +104,4 @@ This project was completely generated and structured using Artificial Intelligen
 If you want to customize this tool (e.g., add new proxy sources, change check intervals, or filter by country/protocol), copy `proxyman.py` along with the prompt below into your AI assistant:
 
 > **Prompt:**
-> Here is the source code of `proxyman.py` (v1.0.4) — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `ssl`, `concurrent.futures`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, parallel source fetching, two-stage verification (fast TCP ping + raw socket/TLS `CONNECT`/SOCKS4/SOCKS5 HTTPS Elite check), background daemon mode with `_spawn_daemon_proc` / `_spawn_hidden_cmd`, separate `check` (seconds) and `interval` (minutes) timers, latency sorting, AppData installation, `pm.cmd` alias creation, PATH registration, and silent GitHub auto-update/uninstall logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / add custom proxy URLs]**. Provide the complete updated code.
+> Here is the source code of `proxyman.py` (v1.0.4) — a standalone Windows CLI tool written using only the Python standard library (`urllib`, `socket`, `ssl`, `concurrent.futures`, `winreg`, `argparse`) for compiling into a single `.exe` via PyInstaller (`--onefile`). Keep the zero-external-dependencies architecture, parallel source fetching, two-stage verification (fast TCP ping + raw socket/TLS `CONNECT`/SOCKS4/SOCKS5 HTTPS Elite check), background daemon mode with `_spawn_daemon_proc` / `_spawn_hidden_cmd`, separate `check` (seconds) and `interval` (minutes) timers, uptime and last-scan state tracking, latency sorting, AppData installation, `pm.cmd` alias creation, PATH registration, and silent GitHub auto-update/safe uninstall logic intact. Modify the code to do the following: **[DESCRIBE YOUR CHANGES HERE, e.g., filter only SOCKS5 proxies / save proxies without protocol prefix / add custom proxy URLs]**. Provide the complete updated code.
