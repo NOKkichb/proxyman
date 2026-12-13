@@ -2,6 +2,7 @@ import argparse
 import ctypes
 import json
 import os
+import random
 import re
 import shutil
 import socket
@@ -35,9 +36,10 @@ DEFAULT_CHECK_INTERVAL = 60
 MIN_CHECK_INTERVAL = 10
 DEFAULT_SCRAPE_MINUTES = 20
 MIN_SCRAPE_MINUTES = 1
-TCP_TIMEOUT = 1.2
-TIMEOUT = 4.0
-MAX_WORKERS = 200
+TCP_TIMEOUT = 0.7
+TIMEOUT = 3.5
+MAX_WORKERS = 350
+MAX_CANDIDATES = 25000
 DEFAULT_LIMIT = 100
 
 PROXY_REGEX = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}\b")
@@ -482,43 +484,32 @@ GH_RAW = "https://" + "raw." + "githubusercontent.com"
 JSDELIVR = "https://" + "cdn." + "jsdelivr.net" + "/gh"
 PS_API = "https://" + "api." + "proxyscrape.com" + "/v2/?request=displayproxies"
 
+# Только регулярно обновляемые и предпроверенные авторами базы (без свалок на 300 000+ мёртвых IP)
 SOURCES = {
     "http": [
-        f"{GH_RAW}/TheSpeedX/PROXY-List/master/http.txt",
-        f"{GH_RAW}/monosans/proxy-list/main/proxies/http.txt",
         f"{JSDELIVR}/proxifly/free-proxy-list@main/proxies/protocols/http/data.txt",
-        f"{GH_RAW}/zloi-user/hideip.me/master/http.txt",
-        f"{GH_RAW}/zloi-user/hideip.me/master/https.txt",
-        f"{GH_RAW}/Zaeem20/FREE_PROXIES_LIST/master/http.txt",
+        f"{GH_RAW}/monosans/proxy-list/main/proxies/http.txt",
         f"{GH_RAW}/vakhov/fresh-proxy-list/master/http.txt",
-        f"{GH_RAW}/MuRongPIG/Proxy-Master/main/http.txt",
-        f"{GH_RAW}/prxchk/proxy-list/main/http.txt",
         f"{GH_RAW}/elliottophellia/proxylist/master/results/http/global/http_checked.txt",
-        f"{PS_API}&protocol=http&timeout=5000&country=all&ssl=all&anonymity=all",
+        f"{GH_RAW}/prxchk/proxy-list/main/http.txt",
+        f"{GH_RAW}/zloi-user/hideip.me/master/http.txt",
+        f"{PS_API}&protocol=http&timeout=3000&country=all&ssl=all&anonymity=all",
     ],
     "socks4": [
-        f"{GH_RAW}/TheSpeedX/PROXY-List/master/socks4.txt",
-        f"{GH_RAW}/monosans/proxy-list/main/proxies/socks4.txt",
         f"{JSDELIVR}/proxifly/free-proxy-list@main/proxies/protocols/socks4/data.txt",
-        f"{GH_RAW}/zloi-user/hideip.me/master/socks4.txt",
-        f"{GH_RAW}/Zaeem20/FREE_PROXIES_LIST/master/socks4.txt",
+        f"{GH_RAW}/monosans/proxy-list/main/proxies/socks4.txt",
         f"{GH_RAW}/vakhov/fresh-proxy-list/master/socks4.txt",
-        f"{GH_RAW}/MuRongPIG/Proxy-Master/main/socks4.txt",
-        f"{GH_RAW}/prxchk/proxy-list/main/socks4.txt",
         f"{GH_RAW}/elliottophellia/proxylist/master/results/socks4/global/socks4_checked.txt",
-        f"{PS_API}&protocol=socks4&timeout=5000&country=all",
+        f"{GH_RAW}/prxchk/proxy-list/main/socks4.txt",
+        f"{PS_API}&protocol=socks4&timeout=3000&country=all",
     ],
     "socks5": [
-        f"{GH_RAW}/TheSpeedX/PROXY-List/master/socks5.txt",
-        f"{GH_RAW}/monosans/proxy-list/main/proxies/socks5.txt",
         f"{JSDELIVR}/proxifly/free-proxy-list@main/proxies/protocols/socks5/data.txt",
-        f"{GH_RAW}/zloi-user/hideip.me/master/socks5.txt",
-        f"{GH_RAW}/Zaeem20/FREE_PROXIES_LIST/master/socks5.txt",
+        f"{GH_RAW}/monosans/proxy-list/main/proxies/socks5.txt",
         f"{GH_RAW}/vakhov/fresh-proxy-list/master/socks5.txt",
-        f"{GH_RAW}/MuRongPIG/Proxy-Master/main/socks5.txt",
-        f"{GH_RAW}/prxchk/proxy-list/main/socks5.txt",
         f"{GH_RAW}/elliottophellia/proxylist/master/results/socks5/global/socks5_checked.txt",
-        f"{PS_API}&protocol=socks5&timeout=5000&country=all",
+        f"{GH_RAW}/prxchk/proxy-list/main/socks5.txt",
+        f"{PS_API}&protocol=socks5&timeout=3000&country=all",
     ],
 }
 def get_real_ip() -> str:
@@ -553,6 +544,8 @@ def fetch_all_candidates() -> set[str]:
         futures = [pool.submit(_fetch_single_source, p, u) for p, u in tasks]
         for fut in as_completed(futures):
             candidates.update(fut.result())
+    if len(candidates) > MAX_CANDIDATES:
+        candidates = set(random.sample(list(candidates), MAX_CANDIDATES))
     return candidates
 
 def _tcp_ping(proxy_url: str) -> str | None:
@@ -586,7 +579,6 @@ def _recv_http_response(sock: socket.socket) -> str:
     return b"".join(chunks).decode("utf-8", errors="ignore")
 
 def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None:
-    """Проверяет реальную отдачу внешнего IP через прокси и убеждается, что реальный IP скрыт."""
     proto, addr = proxy_url.split("://", 1)
     host, port_str = addr.split(":", 1)
     port = int(port_str)
@@ -596,13 +588,11 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(TIMEOUT)
-    tls_sock = None
     try:
         t0 = time.perf_counter()
         sock.connect((host, port))
 
         if proto == "http":
-            # Для HTTP-прокси используем быстрый прямой GET по HTTP (поддерживают 95% HTTP-прокси)
             http_req = (
                 f"GET http://{target_host}/ HTTP/1.1\r\n"
                 f"Host: {target_host}\r\n"
@@ -652,7 +642,6 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
             return None
 
         body = raw_resp.split("\r\n\r\n", 1)[1].strip()
-        # Вытаскиваем первую строку (на случай Transfer-Encoding: chunked)
         lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
         proxy_ip = next((ln for ln in lines if IPV4_REGEX.match(ln)), "")
         if not proxy_ip:
@@ -665,12 +654,10 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
     except Exception:
         return None
     finally:
-        for s in (tls_sock, sock):
-            if s:
-                try:
-                    s.close()
-                except Exception:
-                    pass
+        try:
+            sock.close()
+        except Exception:
+            pass
 
 def save_proxies(proxies: list[str], output_path: str):
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
@@ -710,6 +697,7 @@ def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_fu
         save_state(st)
 
     valid_scored: list[tuple[float, str]] = []
+    first_flushed = False
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as pool:
         futures = [pool.submit(check_single_proxy, p, real_ip) for p in stage2_targets]
         for fut in as_completed(futures):
@@ -720,6 +708,13 @@ def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_fu
             res = fut.result()
             if res:
                 valid_scored.append(res)
+                # При первом полном скане сразу записываем первые 15 живых прокси, чтобы не ждать конца
+                if is_full_scan and not first_flushed and len(valid_scored) >= 15:
+                    first_flushed = True
+                    early = sorted(valid_scored, key=lambda x: x[0])
+                    if limit > 0:
+                        early = early[:limit]
+                    save_proxies([x[1] for x in early], output_path)
 
     sorted_items = sorted(valid_scored, key=lambda x: x[0])
     if limit > 0:
@@ -744,7 +739,6 @@ def daemon_loop():
     while True:
         cfg = load_config()
         output_path = cfg.get("output", DEFAULT_OUTPUT)
-        limit = cfg.get("limit", DEFAULT_LIMIT)
         scrape_mins = max(MIN_SCRAPE_MINUTES, int(cfg.get("scrape_minutes", DEFAULT_SCRAPE_MINUTES)))
         now = time.time()
 
@@ -756,7 +750,6 @@ def daemon_loop():
             except Exception:
                 pass
 
-        # Полный скан делаем при первом старте, по команде rescan или по таймеру interval
         is_full = forced or (last_full_scrape == 0.0) or (now - last_full_scrape >= scrape_mins * 60)
 
         real_ip = get_real_ip()
