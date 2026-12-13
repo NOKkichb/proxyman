@@ -36,15 +36,15 @@ DEFAULT_CHECK_INTERVAL = 60
 MIN_CHECK_INTERVAL = 10
 DEFAULT_SCRAPE_MINUTES = 20
 MIN_SCRAPE_MINUTES = 1
-TCP_TIMEOUT = 0.7
-TIMEOUT = 3.5
+TCP_TIMEOUT = 0.8
+TIMEOUT = 4.0
 MAX_WORKERS = 350
 MAX_CANDIDATES = 25000
 DEFAULT_LIMIT = 100
 
 PROXY_REGEX = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}:\d{2,5}\b")
-IPV4_REGEX = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$")
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) ProxyMan/1.0"
+IPV4_REGEX = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+USER_AGENT = "curl/8.4.0"
 SSL_CTX = ssl.create_default_context()
 
 TEXTS = {
@@ -67,7 +67,7 @@ TEXTS = {
         "status_stop": "ОСТАНОВЛЕН",
         "scan_now": "идёт отборка ({stage})...",
         "scan_none": "ещё не завершён",
-        "ago": "{val} назад",
+        "ago": "{val} назад{stats}",
         "status_line": (
             "Статус: {state} | Версия: {ver} | Аптайм: {uptime} | Последний скан: {last_scan}\n"
             "Прокси: {cnt} (лимит: {lim}) | Чек: {sec}с | Сбор баз: {mins}м | Файл: {out}"
@@ -93,6 +93,7 @@ TEXTS = {
 ОСНОВНЫЕ КОМАНДЫ (можно писать 'pm' вместо 'proxyman'):
   pm / proxyman                - запустить сбор и проверку в фоне
   pm rescan                    - принудительно заново собрать и проверить все базы
+  pm test                      - диагностика: проверить 15 случайных прокси в консоль
   pm limit 100                 - оставлять топ-N самых быстрых прокси (0 = все)
   pm check 30                  - интервал отсеивания нерабочих (в секундах):
                                  как часто проверять живой список и удалять
@@ -107,13 +108,6 @@ TEXTS = {
   pm off                       - остановить фоновый процесс
   pm update                    - скачать новую версию с GitHub
   pm uninstall                 - полностью удалить программу и все файлы
-
-КАК ЭТО РАБОТАЕТ:
-  - Программа работает скрытно в фоне без окна консоли.
-  - Отбирает только самые быстрые анонимные HTTP/SOCKS4/SOCKS5 прокси по пингу.
-  - Каждые N секунд ('pm check') проверяет текущий список и убирает мёртвые.
-  - Каждые M минут ('pm interval') или по команде 'pm rescan' скачивает
-    и сканирует все базы заново.
 
 ФАЙЛ С ПРОКСИ ПО УМОЛЧАНИЮ:
   %LOCALAPPDATA%\\ProxyMan\\proxies.txt
@@ -138,7 +132,7 @@ TEXTS = {
         "status_stop": "STOPPED",
         "scan_now": "scanning ({stage})...",
         "scan_none": "not finished yet",
-        "ago": "{val} ago",
+        "ago": "{val} ago{stats}",
         "status_line": (
             "Status: {state} | Version: {ver} | Uptime: {uptime} | Last scan: {last_scan}\n"
             "Proxies: {cnt} (limit: {lim}) | Check: {sec}s | Full scan: {mins}m | File: {out}"
@@ -164,6 +158,7 @@ the short alias 'pm' from any directory.
 MAIN COMMANDS (you can use 'pm' instead of 'proxyman'):
   pm / proxyman                - start scraping & checking in background
   pm rescan                    - force full re-scrape and check of all lists now
+  pm test                      - diagnostics: test 15 random proxies in console
   pm limit 100                 - keep top-N fastest proxies (0 = all)
   pm check 30                  - dead-proxy cleanup interval (in seconds):
                                  how often to test active proxies and drop
@@ -178,13 +173,6 @@ MAIN COMMANDS (you can use 'pm' instead of 'proxyman'):
   pm off                       - stop background process
   pm update                    - download latest release from GitHub
   pm uninstall                 - completely remove app and all files
-
-HOW IT WORKS:
-  - Runs silently in the background with no console window.
-  - Ranks anonymous HTTP/SOCKS4/SOCKS5 proxies by speed and keeps the fastest.
-  - Every N seconds ('pm check'), re-tests active proxies and drops dead ones.
-  - Every M minutes ('pm interval') or via 'pm rescan', downloads and scans
-    all proxy sources from scratch.
 
 DEFAULT OUTPUT FILE:
   %LOCALAPPDATA%\\ProxyMan\\proxies.txt
@@ -511,22 +499,26 @@ SOURCES = {
         f"{PS_API}&protocol=socks5&timeout=3000&country=all",
     ],
 }
-CHECK_HOST_PRIMARY = "checkip." + "amazonaws.com"
-CHECK_HOST_ALT = "icanhazip." + "com"
+def _build_check_targets() -> list[tuple[str, str]]:
+    h1 = "ip-api." + "com"
+    h2 = "ifconfig." + "me"
+    h3 = "ident." + "me"
+    return [
+        (h1, "/line/?fields=query"),
+        (h2, "/ip"),
+        (h3, "/"),
+    ]
 
 def get_real_ip() -> str:
-    ip_urls = (
-        "https://" + CHECK_HOST_PRIMARY,
-        "https://" + "api." + "ipify.org",
-        "https://" + CHECK_HOST_ALT,
-    )
-    for url in ip_urls:
+    for host, path in _build_check_targets():
         try:
+            url = "http://" + host + path
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=5) as resp:
                 txt = resp.read().decode("utf-8", errors="ignore").strip()
-                if IPV4_REGEX.match(txt):
-                    return txt
+                m = IPV4_REGEX.search(txt)
+                if m:
+                    return m.group(0)
         except Exception:
             continue
     return ""
@@ -590,16 +582,16 @@ def _extract_valid_proxy_ip(raw_resp: str, real_ip: str) -> str | None:
     sep = "\r\n\r\n" if "\r\n\r\n" in raw_resp else ("\n\n" if "\n\n" in raw_resp else "")
     if not sep:
         return None
-    body = raw_resp.split(sep, 1)[1].strip()
-    for ln in body.splitlines():
-        clean = ln.strip()
-        if IPV4_REGEX.match(clean):
-            if real_ip and (clean == real_ip or real_ip in raw_resp):
-                return None
-            return clean
-    return None
+    body = raw_resp.split(sep, 1)[1]
+    m = IPV4_REGEX.search(body)
+    if not m:
+        return None
+    found_ip = m.group(0)
+    if real_ip and (found_ip == real_ip or real_ip in raw_resp):
+        return None
+    return found_ip
 
-def _try_http_connect_tls(host: str, port: int, target_host: str, real_ip: str) -> bool:
+def _try_http_connect_tls(host: str, port: int, target_host: str, target_path: str, real_ip: str) -> bool:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(TIMEOUT)
     tls_sock = None
@@ -620,7 +612,7 @@ def _try_http_connect_tls(host: str, port: int, target_host: str, real_ip: str) 
         if b" 200" not in hdrs.split(b"\r\n", 1)[0]:
             return False
         tls_sock = SSL_CTX.wrap_socket(sock, server_hostname=target_host)
-        req = f"GET / HTTP/1.1\r\nHost: {target_host}\r\nUser-Agent: {USER_AGENT}\r\nConnection: close\r\n\r\n".encode("ascii")
+        req = f"GET {target_path} HTTP/1.1\r\nHost: {target_host}\r\nUser-Agent: {USER_AGENT}\r\nConnection: close\r\n\r\n".encode("ascii")
         tls_sock.sendall(req)
         raw_resp = _recv_http_response(tls_sock)
         return _extract_valid_proxy_ip(raw_resp, real_ip) is not None
@@ -638,7 +630,8 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
     proto, addr = proxy_url.split("://", 1)
     host, port_str = addr.split(":", 1)
     port = int(port_str)
-    target_host = CHECK_HOST_PRIMARY
+    targets = _build_check_targets()
+    target_host, target_path = targets[port % len(targets)]
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(TIMEOUT)
@@ -648,7 +641,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
 
         if proto == "http":
             http_req = (
-                f"GET http://{target_host}/ HTTP/1.1\r\n"
+                f"GET http://{target_host}{target_path} HTTP/1.1\r\n"
                 f"Host: {target_host}\r\n"
                 f"User-Agent: {USER_AGENT}\r\n"
                 f"Connection: close\r\n\r\n"
@@ -658,7 +651,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
             if _extract_valid_proxy_ip(raw_resp, real_ip):
                 return (round(time.perf_counter() - t0, 3), proxy_url)
             sock.close()
-            if _try_http_connect_tls(host, port, target_host, real_ip):
+            if _try_http_connect_tls(host, port, "ifconfig." + "me", "/ip", real_ip):
                 return (round(time.perf_counter() - t0, 3), proxy_url)
             return None
 
@@ -670,7 +663,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
             if len(rep) < 8 or rep[1] != 0x5A:
                 return None
             http_req = (
-                f"GET / HTTP/1.1\r\n"
+                f"GET {target_path} HTTP/1.1\r\n"
                 f"Host: {target_host}\r\n"
                 f"User-Agent: {USER_AGENT}\r\n"
                 f"Connection: close\r\n\r\n"
@@ -690,7 +683,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
             if len(rep) < 4 or rep[1] != 0x00:
                 return None
             http_req = (
-                f"GET / HTTP/1.1\r\n"
+                f"GET {target_path} HTTP/1.1\r\n"
                 f"Host: {target_host}\r\n"
                 f"User-Agent: {USER_AGENT}\r\n"
                 f"Connection: close\r\n\r\n"
@@ -743,6 +736,10 @@ def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_fu
 
     if not stage2_targets:
         save_proxies([], output_path)
+        if is_full_scan:
+            st = load_state()
+            st["last_stats"] = f" (TCP: 0/{len(candidates)})"
+            save_state(st)
         return []
 
     if is_full_scan:
@@ -774,6 +771,12 @@ def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_fu
         sorted_items = sorted_items[:limit]
     best_list = [item[1] for item in sorted_items]
     save_proxies(best_list, output_path)
+
+    if is_full_scan:
+        st = load_state()
+        st["last_stats"] = f" (TCP: {len(stage2_targets)} -> OK: {len(valid_scored)})"
+        save_state(st)
+
     return best_list
 
 def daemon_loop():
@@ -917,6 +920,20 @@ del "%~f0"
     _spawn_hidden_cmd(bat_path)
     print(t("uninst_done", lang))
     sys.exit(0)
+def run_diagnostics(lang: str):
+    print("[*] Fetching real IP..." if lang == "en" else "[*] Определение реального IP...")
+    real_ip = get_real_ip()
+    print(f"    Real IP: {real_ip or 'FAILED'}")
+    print("[*] Fetching proxy sources..." if lang == "en" else "[*] Загрузка списков прокси...")
+    cands = list(fetch_all_candidates())
+    print(f"    Total candidates: {len(cands)}")
+    sample = random.sample(cands, min(200, len(cands)))
+    alive = [p for p in sample if _tcp_ping(p)]
+    print(f"    TCP alive from 200 sample: {len(alive)}")
+    for p in alive[:15]:
+        res = check_single_proxy(p, real_ip)
+        print(f"    {p} -> {'OK (' + str(res[0]) + 's)' if res else 'FAIL'}")
+
 def trigger_rescan(lang: str):
     os.makedirs(INSTALL_DIR, exist_ok=True)
     with open(FORCE_RESCAN_FILE, "w", encoding="utf-8") as f:
@@ -936,7 +953,7 @@ def main():
         "action",
         nargs="?",
         default="start",
-        choices=["start", "rescan", "limit", "check", "interval", "off", "status", "guide", "lang", "update", "uninstall"],
+        choices=["start", "rescan", "test", "limit", "check", "interval", "off", "status", "guide", "lang", "update", "uninstall"],
         help="Command (default: start)",
     )
     parser.add_argument("value", nargs="?", help="Optional value (e.g. 'ru'/'en' for lang, number for limit/check/interval)")
@@ -978,6 +995,8 @@ def main():
         start_daemon(lang)
     elif args.action == "rescan":
         trigger_rescan(lang)
+    elif args.action == "test":
+        run_diagnostics(lang)
     elif args.action == "limit":
         try:
             new_limit = max(0, int(args.value)) if args.value is not None else DEFAULT_LIMIT
@@ -1033,7 +1052,8 @@ def main():
                 last_scan_str = t("scan_now", lang, stage=st.get("stage", "1/2"))
             elif st.get("last_scan_end", 0.0) > 0:
                 elapsed = format_duration(time.time() - st["last_scan_end"], lang)
-                last_scan_str = t("ago", lang, val=elapsed)
+                stats_str = st.get("last_stats", "")
+                last_scan_str = t("ago", lang, val=elapsed, stats=stats_str)
             else:
                 last_scan_str = t("scan_none", lang)
         else:
