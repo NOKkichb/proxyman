@@ -484,7 +484,6 @@ GH_RAW = "https://" + "raw." + "githubusercontent.com"
 JSDELIVR = "https://" + "cdn." + "jsdelivr.net" + "/gh"
 PS_API = "https://" + "api." + "proxyscrape.com" + "/v2/?request=displayproxies"
 
-# Только регулярно обновляемые и предпроверенные авторами базы (без свалок на 300 000+ мёртвых IP)
 SOURCES = {
     "http": [
         f"{JSDELIVR}/proxifly/free-proxy-list@main/proxies/protocols/http/data.txt",
@@ -512,11 +511,14 @@ SOURCES = {
         f"{PS_API}&protocol=socks5&timeout=3000&country=all",
     ],
 }
+CHECK_HOST_PRIMARY = "checkip." + "amazonaws.com"
+CHECK_HOST_ALT = "icanhazip." + "com"
+
 def get_real_ip() -> str:
     ip_urls = (
-        "https://" + "checkip." + "amazonaws.com",
+        "https://" + CHECK_HOST_PRIMARY,
         "https://" + "api." + "ipify.org",
-        "https://" + "icanhazip.com",
+        "https://" + CHECK_HOST_ALT,
     )
     for url in ip_urls:
         try:
@@ -636,7 +638,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
     proto, addr = proxy_url.split("://", 1)
     host, port_str = addr.split(":", 1)
     port = int(port_str)
-    target_host = "https://amazonaws.com"
+    target_host = CHECK_HOST_PRIMARY
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(TIMEOUT)
@@ -717,7 +719,6 @@ def save_proxies(proxies: list[str], output_path: str):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(proxies))
     os.replace(tmp, output_path)
-
 def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_full_scan: bool) -> list[str]:
     if not candidates:
         return []
@@ -761,7 +762,6 @@ def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_fu
             res = fut.result()
             if res:
                 valid_scored.append(res)
-                # При первом полном скане сразу записываем первые 15 живых прокси, чтобы не ждать конца
                 if is_full_scan and not first_flushed and len(valid_scored) >= 15:
                     first_flushed = True
                     early = sorted(valid_scored, key=lambda x: x[0])
