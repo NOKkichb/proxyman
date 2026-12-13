@@ -514,6 +514,7 @@ SOURCES = {
 }
 def get_real_ip() -> str:
     ip_urls = (
+        "https://" + "checkip." + "amazonaws.com",
         "https://" + "api." + "ipify.org",
         "https://" + "icanhazip.com",
     )
@@ -521,7 +522,9 @@ def get_real_ip() -> str:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=5) as resp:
-                return resp.read().decode("utf-8", errors="ignore").strip()
+                txt = resp.read().decode("utf-8", errors="ignore").strip()
+                if IPV4_REGEX.match(txt):
+                    return txt
         except Exception:
             continue
     return ""
@@ -578,13 +581,62 @@ def _recv_http_response(sock: socket.socket) -> str:
             break
     return b"".join(chunks).decode("utf-8", errors="ignore")
 
+def _extract_valid_proxy_ip(raw_resp: str, real_ip: str) -> str | None:
+    first_line = raw_resp.splitlines()[0] if raw_resp else ""
+    if " 200" not in first_line:
+        return None
+    sep = "\r\n\r\n" if "\r\n\r\n" in raw_resp else ("\n\n" if "\n\n" in raw_resp else "")
+    if not sep:
+        return None
+    body = raw_resp.split(sep, 1)[1].strip()
+    for ln in body.splitlines():
+        clean = ln.strip()
+        if IPV4_REGEX.match(clean):
+            if real_ip and (clean == real_ip or real_ip in raw_resp):
+                return None
+            return clean
+    return None
+
+def _try_http_connect_tls(host: str, port: int, target_host: str, real_ip: str) -> bool:
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(TIMEOUT)
+    tls_sock = None
+    try:
+        sock.connect((host, port))
+        connect_req = (
+            f"CONNECT {target_host}:443 HTTP/1.1\r\n"
+            f"Host: {target_host}:443\r\n"
+            f"User-Agent: {USER_AGENT}\r\n\r\n"
+        ).encode("ascii")
+        sock.sendall(connect_req)
+        hdrs = b""
+        while b"\r\n\r\n" not in hdrs and len(hdrs) < 4096:
+            ch = sock.recv(512)
+            if not ch:
+                break
+            hdrs += ch
+        if b" 200" not in hdrs.split(b"\r\n", 1)[0]:
+            return False
+        tls_sock = SSL_CTX.wrap_socket(sock, server_hostname=target_host)
+        req = f"GET / HTTP/1.1\r\nHost: {target_host}\r\nUser-Agent: {USER_AGENT}\r\nConnection: close\r\n\r\n".encode("ascii")
+        tls_sock.sendall(req)
+        raw_resp = _recv_http_response(tls_sock)
+        return _extract_valid_proxy_ip(raw_resp, real_ip) is not None
+    except Exception:
+        return False
+    finally:
+        for s in (tls_sock, sock):
+            if s:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+
 def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None:
     proto, addr = proxy_url.split("://", 1)
     host, port_str = addr.split(":", 1)
     port = int(port_str)
-
-    use_alt = (port % 2 == 0)
-    target_host = "icanhazip.com" if use_alt else "api.ipify.org"
+    target_host = "https://amazonaws.com"
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(TIMEOUT)
@@ -601,6 +653,13 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
             ).encode("ascii")
             sock.sendall(http_req)
             raw_resp = _recv_http_response(sock)
+            if _extract_valid_proxy_ip(raw_resp, real_ip):
+                return (round(time.perf_counter() - t0, 3), proxy_url)
+            sock.close()
+            if _try_http_connect_tls(host, port, target_host, real_ip):
+                return (round(time.perf_counter() - t0, 3), proxy_url)
+            return None
+
         elif proto == "socks4":
             target_ip = socket.gethostbyname(target_host)
             pkt = b"\x04\x01" + struct.pack("!H", 80) + socket.inet_aton(target_ip) + b"\x00"
@@ -616,6 +675,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
             ).encode("ascii")
             sock.sendall(http_req)
             raw_resp = _recv_http_response(sock)
+
         elif proto == "socks5":
             sock.sendall(b"\x05\x01\x00")
             auth = sock.recv(2)
@@ -638,15 +698,7 @@ def check_single_proxy(proxy_url: str, real_ip: str) -> tuple[float, str] | None
         else:
             return None
 
-        if "200 OK" not in raw_resp or "\r\n\r\n" not in raw_resp:
-            return None
-
-        body = raw_resp.split("\r\n\r\n", 1)[1].strip()
-        lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
-        proxy_ip = next((ln for ln in lines if IPV4_REGEX.match(ln)), "")
-        if not proxy_ip:
-            return None
-        if real_ip and (proxy_ip == real_ip or real_ip in raw_resp):
+        if not _extract_valid_proxy_ip(raw_resp, real_ip):
             return None
 
         latency = round(time.perf_counter() - t0, 3)
@@ -665,6 +717,7 @@ def save_proxies(proxies: list[str], output_path: str):
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("\n".join(proxies))
     os.replace(tmp, output_path)
+
 def verify_pool_live(candidates: set[str], real_ip: str, output_path: str, is_full_scan: bool) -> list[str]:
     if not candidates:
         return []
